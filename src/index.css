@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+:root {
+  --color-brand-primary: #0f172a; /* Slate 900 */
+  --color-brand-secondary: #1e293b; /* Slate 800 */
+  --color-brand-accent: #3b82f6; /* Blue 500 */
+}
+
+@theme {
+  --color-brand-primary: var(--color-brand-primary);
+  --color-brand-secondary: var(--color-brand-secondary);
+  --color-brand-accent: var(--color-brand-accent);
+}
+
+body {
+  @apply bg-gray-50 text-gray-900;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}

@@ -24,7 +24,19 @@ export const AuthProvider = ({ children }) => {
             const response = await api.post('login', { email, password });
             const { access_token } = response.data;
             localStorage.setItem('token', access_token);
-            setUser({ name: email });
+
+            // Mocking Role based on email for demonstration/testing
+            let role = 'driver'; // Default
+            if (email.includes('admin')) role = 'admin';
+            else if (email.includes('payroll')) role = 'payroll';
+            else if (email.includes('shop')) role = 'shop';
+            else if (email.includes('dispatch')) role = 'dispatch';
+            else if (email.includes('finance')) role = 'finance';
+            else if (email.includes('customs')) role = 'customs';
+            else if (email.includes('shipper')) role = 'shipper';
+            else if (email.includes('carrier')) role = 'carrier';
+
+            setUser({ name: email, role: role });
             return true;
         } catch (error) {
             console.error('Login failed', error);

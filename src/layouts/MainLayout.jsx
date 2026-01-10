@@ -3,43 +3,22 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import {
-    LayoutDashboard,
-    Map,
-    Receipt,
-    CreditCard,
-    Wrench,
-    MessageSquare,
-    FileText,
-    Settings,
     LogOut,
     Menu,
     X,
-    Video,
-    ClipboardList,
-    Fuel
 } from 'lucide-react';
 import { cn } from '../utils/cn';
+import { MENU_ITEMS } from '../config/navigation';
 
 const MainLayout = () => {
     const { logout, user } = useAuth();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const location = useLocation();
 
-    const navigation = [
-        { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-        { name: 'Previous Trips', href: '/trips', icon: Map },
-        { name: 'Cheques', href: '/cheques', icon: CreditCard },
-        { name: 'Expenses', href: '/expenses', icon: Receipt },
-        { name: 'Payroll', href: '/payroll', icon: FileText },
-        { name: 'Damage Report', href: '/damage-report', icon: Wrench },
-        { name: 'Maintenance', href: '/maintenance', icon: Wrench },
-        { name: 'Gas Stations', href: '/gas-stations', icon: Fuel },
-        { name: 'Tasks', href: '/tasks', icon: ClipboardList },
-        { name: 'Messages', href: '/messages', icon: MessageSquare },
-        { name: 'Documents', href: '/documents', icon: FileText },
-        { name: 'Videos', href: '/videos', icon: Video },
-        { name: 'Settings', href: '/settings', icon: Settings },
-    ];
+    // Filter navigation based on user role
+    // Default to empty array if user or role is missing (though ProtectedRoute should prevent this)
+    const userRole = user?.role || 'driver';
+    const navigation = MENU_ITEMS.filter(item => item.roles.includes(userRole));
 
     return (
         <div className="min-h-screen bg-gray-100 flex">
@@ -73,12 +52,13 @@ const MainLayout = () => {
                         <div className="flex-shrink-0">
                             <div className="h-8 w-8 rounded-full bg-gray-500 flex items-center justify-center">
                                 <span className="text-xs font-medium text-white">
-                                    {user?.name?.charAt(0) || 'U'}
+                                    {user?.name?.charAt(0).toUpperCase() || 'U'}
                                 </span>
                             </div>
                         </div>
                         <div className="ml-3">
-                            <p className="text-sm font-medium text-white">{user?.name || 'Driver'}</p>
+                            <p className="text-sm font-medium text-white max-w-[120px] truncate" title={user?.name}>{user?.name || 'Driver'}</p>
+                            <p className="text-xs text-brand-accent capitalize">{userRole}</p>
                         </div>
                     </div>
                     <Button
@@ -130,8 +110,9 @@ const MainLayout = () => {
                                 </button>
                             </div>
                             <div className="flex-1 h-0 pt-5 pb-4 overflow-y-auto">
-                                <div className="flex-shrink-0 flex items-center px-4">
+                                <div className="flex-shrink-0 flex items-center px-4 mb-4">
                                     <h1 className="text-xl font-bold">Truck App</h1>
+                                    <span className="ml-2 text-xs bg-brand-accent px-2 py-0.5 rounded text-white capitalize">{userRole}</span>
                                 </div>
                                 <nav className="mt-5 px-2 space-y-1">
                                     {navigation.map((item) => {

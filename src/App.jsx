@@ -17,6 +17,7 @@ import GasStations from './pages/GasStations';
 import Tasks from './pages/Tasks';
 import Messages from './pages/Messages';
 import Documents from './pages/Documents';
+import ManageDrivers from './pages/ManageDrivers';
 import Videos from './pages/Videos';
 import Settings from './pages/Settings';
 
@@ -59,6 +60,7 @@ const App = () => {
         <Route path="maintenance" element={<Maintenance />} />
         <Route path="gas-stations" element={<GasStations />} />
         <Route path="tasks" element={<Tasks />} />
+        <Route path="manage-drivers" element={<ManageDrivers />} />
         <Route path="messages" element={<Messages />} />
         <Route path="documents" element={<Documents />} />
         <Route path="videos" element={<Videos />} />

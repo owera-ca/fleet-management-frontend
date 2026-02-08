@@ -13,7 +13,7 @@ export const AuthProvider = ({ children }) => {
             // Typically we would validate the token or fetch user profile here
             // For now, we'll assume if token exists, user is logged in (or let API 401 handle it)
             // If there was a /me endpoint we would call it here.
-            setUser({ name: 'Driver' }); // Placeholder until we have user details
+            setUser({ name: 'Admin User', role: 'admin' }); // Placeholder until we have user details
         }
         setLoading(false);
     }, []);

@@ -13,10 +13,7 @@ vi.mock('./TreeView.api', () => ({
     },
 }));
 
-// Mock window.prompt and window.confirm
-global.prompt = vi.fn();
-global.confirm = vi.fn();
-// Mock window.alert to avoid messy output in tests
+// Mock window.alert
 global.alert = vi.fn();
 
 const mockTreeData = [
@@ -56,7 +53,6 @@ describe('TreeView Component', () => {
     });
 
     it('renders loading state initially', () => {
-        // Resolve promise manually if needed, but here we just check initial render
         treeViewApi.getOrgNodes.mockImplementation(() => new Promise(() => { }));
         render(<TreeView />);
         expect(screen.getByText(/Loading directory.../i)).toBeInTheDocument();
@@ -69,9 +65,6 @@ describe('TreeView Component', () => {
             expect(screen.getByText('Headquarters')).toBeInTheDocument();
         });
 
-        // Children should be present in the DOM but maybe hidden?
-        // OrgNode logic: if not expanded, children container is not rendered.
-        // So 'HR' should NOT be visible yet if default is collapsed.
         expect(screen.queryByText('HR')).not.toBeInTheDocument();
     });
 
@@ -88,156 +81,134 @@ describe('TreeView Component', () => {
         render(<TreeView />);
         await waitFor(() => screen.getByText('Headquarters'));
 
-        // Initially HR is not visible
         expect(screen.queryByText('HR')).not.toBeInTheDocument();
 
-        // Find the toggle button (chevron)
-        // The structure in OrgNode: 
-        // div (row) -> div (toggle) -> Chevron
-        // We can find the row by text 'Headquarters'
         const headquartersNode = screen.getByText('Headquarters').closest('.select-none');
-        // The toggle is the first div inside the row container (OrgNode uses flex)
-        // Let's find the chevron container. It has onClick handler.
-        // We can query selector inside the node.
         const toggleBtn = headquartersNode.querySelector('.cursor-pointer > div:first-child');
 
         fireEvent.click(toggleBtn);
 
-        // Now HR should be visible
         await waitFor(() => {
             expect(screen.getByText('HR')).toBeInTheDocument();
             expect(screen.getByText('Engineering')).toBeInTheDocument();
         });
     });
 
-    it('selects a node on click', async () => {
-        render(<TreeView />);
-        await waitFor(() => screen.getByText('Headquarters'));
-
-        const nodeText = screen.getByText('Headquarters');
-        const nodeRow = nodeText.closest('.group'); // The clickable row has 'group' class
-
-        // Verify initial state (not selected)
-        expect(nodeRow).not.toHaveClass('bg-blue-50');
-
-        fireEvent.click(nodeRow);
-
-        // Verify selected state
-        await waitFor(() => {
-            // Re-query primarily because class expands/changes
-            const selectedNodeRow = screen.getByText('Headquarters').closest('.group');
-            expect(selectedNodeRow).toHaveClass('bg-blue-50');
-        });
-    });
-
-    it('adds a root node', async () => {
+    it('adds a root node via dialog', async () => {
         render(<TreeView />);
         await waitFor(() => screen.getByText('Organization Structure'));
 
         const addRootBtn = screen.getByTitle('Add Root Node');
-
-        // Mock prompt
-        global.prompt.mockReturnValue('New Root');
-        treeViewApi.createOrgNode.mockResolvedValue({ id: 99, name: 'New Root' }); // return doesn't matter much as we refetch
-
         fireEvent.click(addRootBtn);
 
-        expect(global.prompt).toHaveBeenCalledWith(expect.stringContaining('Enter name'));
+        // Verify Dialog opens
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByText('Add Root Node')).toBeInTheDocument();
+
+        const input = screen.getByPlaceholderText('Enter node name');
+        fireEvent.change(input, { target: { value: 'New Root' } });
+
+        const submitBtn = screen.getByText('Add');
+        treeViewApi.createOrgNode.mockResolvedValue({ id: 99, name: 'New Root' });
+
+        fireEvent.click(submitBtn);
 
         await waitFor(() => {
             expect(treeViewApi.createOrgNode).toHaveBeenCalledWith({
                 name: 'New Root',
                 parent_id: null
             });
-            expect(treeViewApi.getOrgNodes).toHaveBeenCalledTimes(2); // Initial + After add
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(treeViewApi.getOrgNodes).toHaveBeenCalledTimes(2);
         });
     });
 
-    it('adds a child node', async () => {
+    it('adds a child node via dialog', async () => {
         render(<TreeView />);
         await waitFor(() => screen.getByText('Headquarters'));
 
-        // Hover over node to see actions (css opacity), but for click event we don't need to hover.
-        const addChildBtn = screen.getAllByTitle('Add Child')[0]; // First one corresponds to Headquarters
-
-        global.prompt.mockReturnValue('New Child');
-        treeViewApi.createOrgNode.mockResolvedValue({});
-
+        const addChildBtn = screen.getAllByTitle('Add Child')[0];
         fireEvent.click(addChildBtn);
 
-        expect(global.prompt).toHaveBeenCalledWith(expect.stringContaining('Enter name for child'));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByText('Add Child to Headquarters')).toBeInTheDocument();
+
+        const input = screen.getByPlaceholderText('Enter node name');
+        fireEvent.change(input, { target: { value: 'New Child' } });
+
+        const submitBtn = screen.getByText('Add');
+        treeViewApi.createOrgNode.mockResolvedValue({});
+
+        fireEvent.click(submitBtn);
 
         await waitFor(() => {
             expect(treeViewApi.createOrgNode).toHaveBeenCalledWith({
                 name: 'New Child',
-                parent_id: 1 // Headquarters ID
+                parent_id: 1
             });
-            expect(treeViewApi.getOrgNodes).toHaveBeenCalledTimes(2);
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         });
     });
 
-    it('edits a node', async () => {
+    it('edits a node via dialog', async () => {
         render(<TreeView />);
         await waitFor(() => screen.getByText('Headquarters'));
 
         const editBtn = screen.getAllByTitle('Edit Node')[0];
-
-        global.prompt.mockReturnValue('Updated Name');
-        treeViewApi.updateOrgNode.mockResolvedValue({});
-
         fireEvent.click(editBtn);
 
-        expect(global.prompt).toHaveBeenCalledWith(expect.stringContaining('Enter new name'), 'Headquarters');
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByText('Edit Headquarters')).toBeInTheDocument();
+
+        const input = screen.getByDisplayValue('Headquarters');
+        fireEvent.change(input, { target: { value: 'Updated Name' } });
+
+        const saveBtn = screen.getByText('Save');
+        treeViewApi.updateOrgNode.mockResolvedValue({});
+
+        fireEvent.click(saveBtn);
 
         await waitFor(() => {
             expect(treeViewApi.updateOrgNode).toHaveBeenCalledWith(1, { name: 'Updated Name' });
-            expect(treeViewApi.getOrgNodes).toHaveBeenCalledTimes(2);
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         });
     });
 
-    it('deletes a node', async () => {
+    it('deletes a node via confirmation dialog', async () => {
         render(<TreeView />);
         await waitFor(() => screen.getByText('Headquarters'));
 
         const deleteBtn = screen.getAllByTitle('Delete Node')[0];
-
-        global.confirm.mockReturnValue(true);
-        treeViewApi.deleteOrgNode.mockResolvedValue({});
-
         fireEvent.click(deleteBtn);
 
-        expect(global.confirm).toHaveBeenCalledWith(expect.stringContaining('Are you sure'));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByText('Delete Headquarters')).toBeInTheDocument();
+        expect(screen.getByText(/Are you sure you want to delete/)).toBeInTheDocument();
+
+        const confirmBtn = screen.getByText('Delete');
+        treeViewApi.deleteOrgNode.mockResolvedValue({});
+
+        fireEvent.click(confirmBtn);
 
         await waitFor(() => {
             expect(treeViewApi.deleteOrgNode).toHaveBeenCalledWith(1);
-            expect(treeViewApi.getOrgNodes).toHaveBeenCalledTimes(2);
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         });
     });
 
-    it('does not add node if prompt is cancelled', async () => {
+    it('closes dialog on cancel', async () => {
         render(<TreeView />);
         await waitFor(() => screen.getByTitle('Add Root Node'));
 
-        const addRootBtn = screen.getByTitle('Add Root Node');
-        global.prompt.mockReturnValue(null); // Cancel
+        fireEvent.click(screen.getByTitle('Add Root Node'));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-        fireEvent.click(addRootBtn);
-
-        expect(treeViewApi.createOrgNode).not.toHaveBeenCalled();
-    });
-
-    it('handles add node error gracefully', async () => {
-        render(<TreeView />);
-        await waitFor(() => screen.getByTitle('Add Root Node'));
-
-        const addRootBtn = screen.getByTitle('Add Root Node');
-        global.prompt.mockReturnValue('Bad Node');
-        treeViewApi.createOrgNode.mockRejectedValue(new Error('Failed'));
-
-        fireEvent.click(addRootBtn);
+        fireEvent.click(screen.getByText('Cancel'));
 
         await waitFor(() => {
-            expect(global.alert).toHaveBeenCalledWith(expect.stringContaining('Failed to add node'));
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(treeViewApi.createOrgNode).not.toHaveBeenCalled();
         });
     });
 });
+

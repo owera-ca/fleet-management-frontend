@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import OrgNode from './OrgNode';
 import { treeViewApi } from './TreeView.api';
+import { Dialog } from '../ui/Dialog';
+import { Input } from '../ui/Input';
 
 const TreeView = () => {
     const [treeData, setTreeData] = useState([]);
@@ -9,16 +11,22 @@ const TreeView = () => {
     const [error, setError] = useState(null);
     const [selectedNodeId, setSelectedNodeId] = useState(null);
 
+    // Dialog State
+    const [dialogConfig, setDialogConfig] = useState({
+        isOpen: false,
+        type: null, // 'add', 'edit', 'delete'
+        node: null,
+        inputValue: '',
+        title: '',
+        submitText: 'Submit',
+        cancelText: 'Cancel',
+        description: null
+    });
+
     const fetchData = async () => {
         try {
             setLoading(true);
             const data = await treeViewApi.getOrgNodes();
-
-            // Handle potential flat list return from API by building tree
-            // If data is already nested (has children), use as is.
-            // A simple check: if any item has children property, assume tree.
-            // If not, and has parent_id (or similar), build tree.
-            // For now, let's attempt to normalize.
 
             const normalizedData = Array.isArray(data) ? data : [];
             const isFlat = normalizedData.length > 0 && !normalizedData[0].children;
@@ -41,7 +49,6 @@ const TreeView = () => {
         fetchData();
     }, []);
 
-    // Utility to build tree from flat list
     const buildTree = (items) => {
         const rootItems = [];
         const lookup = {};
@@ -55,7 +62,6 @@ const TreeView = () => {
                 if (lookup[item.parent_id]) {
                     lookup[item.parent_id].children.push(lookup[item.id]);
                 } else {
-                    // Parent missing, treat as root or orphan (handling as root for now)
                     rootItems.push(lookup[item.id]);
                 }
             } else {
@@ -69,45 +75,71 @@ const TreeView = () => {
         setSelectedNodeId(node.id);
     };
 
-    const handleAddNode = async (parentNode) => {
-        const name = window.prompt(`Enter name for child of ${parentNode ? parentNode.name : 'Root'}:`);
-        if (!name) return;
-
-        try {
-            await treeViewApi.createOrgNode({
-                name,
-                parent_id: parentNode ? parentNode.id : null
-            });
-            fetchData();
-        } catch (err) {
-            console.error("Failed to add node:", err);
-            alert("Failed to add node. See console for details.");
-        }
+    // Open Dialog Handlers
+    const handleAddNode = (parentNode) => {
+        setDialogConfig({
+            isOpen: true,
+            type: 'add',
+            node: parentNode,
+            inputValue: '',
+            title: parentNode ? `Add Child to ${parentNode.name}` : 'Add Root Node',
+            submitText: 'Add',
+            cancelText: 'Cancel'
+        });
     };
 
-    const handleEditNode = async (node) => {
-        const name = window.prompt("Enter new name:", node.name);
-        if (!name || name === node.name) return;
-
-        try {
-            await treeViewApi.updateOrgNode(node.id, { name });
-            fetchData();
-        } catch (err) {
-            console.error("Failed to update node:", err);
-            alert("Failed to update node.");
-        }
+    const handleEditNode = (node) => {
+        setDialogConfig({
+            isOpen: true,
+            type: 'edit',
+            node: node,
+            inputValue: node.name,
+            title: `Edit ${node.name}`,
+            submitText: 'Save',
+            cancelText: 'Cancel'
+        });
     };
 
-    const handleDeleteNode = async (node) => {
-        if (!window.confirm(`Are you sure you want to delete ${node.name}?`)) return;
+    const handleDeleteNode = (node) => {
+        setDialogConfig({
+            isOpen: true,
+            type: 'delete',
+            node: node,
+            inputValue: '',
+            title: `Delete ${node.name}`,
+            submitText: 'Delete',
+            cancelText: 'Cancel',
+            description: `Are you sure you want to delete "${node.name}"? This action cannot be undone.`
+        });
+    };
+
+    const closeDialog = () => {
+        setDialogConfig(prev => ({ ...prev, isOpen: false }));
+    };
+
+    const handleDialogSubmit = async () => {
+        const { type, node, inputValue } = dialogConfig;
 
         try {
-            await treeViewApi.deleteOrgNode(node.id);
+            if (type === 'add') {
+                if (!inputValue.trim()) return;
+                await treeViewApi.createOrgNode({
+                    name: inputValue,
+                    parent_id: node ? node.id : null
+                });
+            } else if (type === 'edit') {
+                if (!inputValue.trim()) return;
+                await treeViewApi.updateOrgNode(node.id, { name: inputValue });
+            } else if (type === 'delete') {
+                await treeViewApi.deleteOrgNode(node.id);
+                if (selectedNodeId === node.id) setSelectedNodeId(null);
+            }
             fetchData();
-            if (selectedNodeId === node.id) setSelectedNodeId(null);
+            closeDialog();
         } catch (err) {
-            console.error("Failed to delete node:", err);
-            alert("Failed to delete node.");
+            console.error(`Failed to ${type} node:`, err);
+            // Ideally trigger a toast here
+            alert(`Failed to ${type} node.`);
         }
     };
 
@@ -125,7 +157,7 @@ const TreeView = () => {
     }
 
     return (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 max-w-md">
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 max-w-md relative">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-lg font-semibold text-gray-800">Organization Structure</h2>
                 <button
@@ -154,6 +186,39 @@ const TreeView = () => {
                     ))
                 )}
             </div>
+
+            <Dialog
+                isOpen={dialogConfig.isOpen}
+                onClose={closeDialog}
+                title={dialogConfig.title}
+                onSubmit={handleDialogSubmit}
+                submitText={dialogConfig.submitText}
+                cancelText={dialogConfig.cancelText}
+            >
+                {dialogConfig.type === 'delete' ? (
+                    <p className="text-gray-600">
+                        {dialogConfig.description}
+                    </p>
+                ) : (
+                    <div className="space-y-2">
+                        <label htmlFor="nodeName" className="text-sm font-medium text-gray-700">
+                            Name
+                        </label>
+                        <Input
+                            id="nodeName"
+                            value={dialogConfig.inputValue}
+                            onChange={(e) => setDialogConfig(prev => ({ ...prev, inputValue: e.target.value }))}
+                            placeholder="Enter node name"
+                            autoFocus
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    handleDialogSubmit();
+                                }
+                            }}
+                        />
+                    </div>
+                )}
+            </Dialog>
         </div>
     );
 };
